@@ -1,6 +1,8 @@
 # 🧭 DocPilot: Agentic RAG with LangGraph + Qdrant
 
-![tests](https://github.com/khush-ahuja/DocPilot/actions/workflows/tests.yml/badge.svg)
+![tests](https://github.com/khush-ahuja/DocPilot/actions/workflows/tests.yml/badge.svg) [![Live demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://docpilot-khush.streamlit.app)
+
+**▶ Try it live: [docpilot-khush.streamlit.app](https://docpilot-khush.streamlit.app)** (comes pre-loaded with sample company docs; upload your own PDF too)
 
 Ask questions about your own PDFs and notes. Unlike plain "retrieve and answer" RAG, DocPilot is an **agent**: it decides whether it needs to search, throws away irrelevant passages, rewrites the search when it finds nothing useful, answers with **citations**, and **checks its own answer** against the sources before replying.
 
