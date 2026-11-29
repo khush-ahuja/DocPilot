@@ -4,6 +4,8 @@
 
 **▶ Try it live: [docpilot-khush.streamlit.app](https://docpilot-khush.streamlit.app)** (comes pre-loaded with sample company docs; upload your own PDF too)
 
+**🔌 Hosted MCP server: `https://khush-ahuja-docpilot-mcp.hf.space/gradio_api/mcp/`**: connect it to Claude Desktop, Cursor or any MCP client and ask the same docs from your assistant ([details](#use-it-from-an-ai-assistant-or-ide-mcp))
+
 Ask questions about your own PDFs and notes. Unlike plain "retrieve and answer" RAG, DocPilot is an **agent**: it decides whether it needs to search, throws away irrelevant passages, rewrites the search when it finds nothing useful, answers with **citations**, and **checks its own answer** against the sources before replying.
 
 ## How the agent works
@@ -115,7 +117,19 @@ The response contains `answer`, `sources` (file, page, score, text), `grounded`,
 | `list_documents()` | Indexed files and chunk count |
 | `ingest_path(path)` | Index a file or folder (.pdf, .md, .txt); re-ingesting replaces old chunks |
 
-Add it to your client's MCP config (stdio):
+**Hosted (nothing to install).** A public, read-only instance runs on [Hugging Face Spaces](https://huggingface.co/spaces/khush-ahuja/docpilot-mcp) with the sample docs indexed:
+
+```json
+{
+  "mcpServers": {
+    "docpilot": { "url": "https://khush-ahuja-docpilot-mcp.hf.space/gradio_api/mcp/" }
+  }
+}
+```
+
+It exposes `ask_documents`, `search_documents` and `list_documents` (no `ingest_path`, so no filesystem access), caps questions at 500 characters and rate-limits LLM calls. The Space also has a small web UI for trying the tools; its code is in [`deploy/hf-space`](deploy/hf-space). To self-host the same read-only setup anywhere, run `python mcp_server.py --http --public` (or the Docker image with that command).
+
+**Local, on your own documents.** Add it to your client's MCP config (stdio):
 
 ```json
 {
