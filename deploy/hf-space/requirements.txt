@@ -1,0 +1,10 @@
+# DocPilot's runtime dependencies (the repo's MCP SDK pin is left out: Gradio brings its own MCP server)
+langgraph>=0.2
+langchain-core>=0.3
+langchain-groq>=0.2
+langchain-openai>=0.2
+qdrant-client>=1.10
+fastembed>=0.3
+pypdf>=4.0
+python-dotenv>=1.0
+gradio[mcp]
