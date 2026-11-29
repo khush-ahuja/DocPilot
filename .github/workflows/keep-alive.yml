@@ -12,14 +12,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Ping the hosted MCP server
+      - name: Ping the Hugging Face Spaces
         continue-on-error: true
         run: |
-          for i in $(seq 1 20); do
-            if curl -fsS -o /dev/null https://khush-ahuja-docpilot-mcp.hf.space/; then echo "MCP server is up"; exit 0; fi
-            sleep 15
+          for space in docpilot-mcp text2sql-lora; do
+            ok=0
+            for i in $(seq 1 20); do
+              if curl -fsS -o /dev/null "https://khush-ahuja-$space.hf.space/"; then echo "$space is up"; ok=1; break; fi
+              sleep 15
+            done
+            [ "$ok" = 1 ] || echo "$space did not answer"
           done
-          echo "MCP server did not answer"; exit 1
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
