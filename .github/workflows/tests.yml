@@ -28,5 +28,29 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-      - run: pip install langgraph langchain-core qdrant-client pypdf fastapi python-multipart pytest httpx
+      - run: pip install langgraph langchain-core qdrant-client pypdf fastapi python-multipart pytest httpx "mcp>=2.0"
       - run: pytest
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t docpilot .
+      - name: Smoke test the API container
+        run: |
+          docker run -d --name dp -p 8000:8000 -e GROQ_API_KEY=ci-dummy docpilot
+          for i in $(seq 1 45); do
+            if curl -fs localhost:8000/health; then echo; echo "API is up"; exit 0; fi
+            sleep 2
+          done
+          docker logs dp
+          exit 1
+      - name: Smoke test the MCP server (stdio)
+        run: |
+          printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+            | timeout 60 docker run -i --rm -e GROQ_API_KEY=ci-dummy docpilot python mcp_server.py | tee out.jsonl
+          grep -q ask_documents out.jsonl
