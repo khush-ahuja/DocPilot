@@ -1,7 +1,7 @@
 name: Keep demo awake
 
-# Streamlit Community Cloud puts apps to sleep after a period without traffic.
-# This opens the live demo every 6 hours and wakes it if it is asleep.
+# Streamlit Community Cloud and Hugging Face Spaces put apps to sleep after a period without traffic.
+# This opens the live demo every 6 hours and wakes it if it is asleep, and pings the hosted MCP server.
 on:
   schedule:
     - cron: "17 */6 * * *"
@@ -12,6 +12,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Ping the hosted MCP server
+        continue-on-error: true
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fsS -o /dev/null https://khush-ahuja-docpilot-mcp.hf.space/; then echo "MCP server is up"; exit 0; fi
+            sleep 15
+          done
+          echo "MCP server did not answer"; exit 1
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
