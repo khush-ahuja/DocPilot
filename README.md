@@ -32,7 +32,7 @@ flowchart LR
 
 ## Stack
 
-LangGraph (agent graph) · Qdrant (vector DB, local or cloud) · FastEmbed `bge-small-en-v1.5` (local embeddings, no API key) · Groq / OpenAI / Ollama (LLM, configurable) · FastAPI (REST API) · Streamlit (chat UI) · pytest + GitHub Actions (offline tests)
+LangGraph (agent graph) · Qdrant (vector DB, local or cloud) · FastEmbed `bge-small-en-v1.5` (local embeddings, no API key) · Groq / OpenAI / Ollama (LLM, configurable) · FastAPI (REST API) · MCP server (tools for AI assistants and IDEs) · Streamlit (chat UI) · Docker + Compose · pytest + GitHub Actions (offline tests, image build and smoke test)
 
 ## Results
 
@@ -104,6 +104,46 @@ curl -H "Content-Type: application/json" \
 
 The response contains `answer`, `sources` (file, page, score, text), `grounded`, `rewrites` and an agent `trace`.
 
+### Use it from an AI assistant or IDE (MCP)
+
+`mcp_server.py` exposes DocPilot as a [Model Context Protocol](https://modelcontextprotocol.io) server, so any MCP client (Claude Desktop, Cursor, VS Code, your own agent) can query your documents:
+
+| Tool | What it does |
+|---|---|
+| `ask_documents(question)` | Full agent run: answer with `[n]` citations, the cited passages, the grounding verdict and the trace |
+| `search_documents(query, k)` | Raw vector search, no LLM call |
+| `list_documents()` | Indexed files and chunk count |
+| `ingest_path(path)` | Index a file or folder (.pdf, .md, .txt); re-ingesting replaces old chunks |
+
+Add it to your client's MCP config (stdio):
+
+```json
+{
+  "mcpServers": {
+    "docpilot": {
+      "command": "python",
+      "args": ["/path/to/DocPilot/mcp_server.py"],
+      "env": {"GROQ_API_KEY": "your-key", "QDRANT_PATH": "/path/to/DocPilot/qdrant_data"}
+    }
+  }
+}
+```
+
+Or serve it over HTTP: `python mcp_server.py --http --port 8001` (endpoint `/mcp`).
+
+### Run with Docker
+
+```bash
+cp .env.example .env            # add your GROQ_API_KEY
+docker compose up --build       # API :8000, MCP over HTTP :8001/mcp, UI :8501, Qdrant :6333
+```
+
+The image bakes in the embedding model, runs as a non-root user and has a health check. All three services share one Qdrant server, so a file ingested through the API is immediately searchable from the MCP server and the UI. CI builds the image on every push and smoke-tests both the API and the MCP server inside it.
+
+### Tracing
+
+Set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` in `.env` to trace every graph step (route, retrieve, grade, rewrite, generate, check) in LangSmith; LangGraph picks these up automatically.
+
 ## Project structure
 
 ```
@@ -115,10 +155,12 @@ docpilot/
   prompts.py     all prompts in one place
   llm.py         Groq / OpenAI / Ollama factory, robust JSON parsing
 api.py           FastAPI service
+mcp_server.py    MCP server (stdio or streamable HTTP)
 app.py           Streamlit chat UI with sources and agent trace
 ingest.py        command-line indexing
 eval/            QA set and plain-RAG vs agent benchmark
 tests/           offline tests using a scripted fake LLM (no API key needed)
+Dockerfile, docker-compose.yml
 ```
 
 ## Tests
@@ -127,7 +169,7 @@ tests/           offline tests using a scripted fake LLM (no API key needed)
 pytest -q
 ```
 
-The tests run without any API key or model download. They cover chunking, idempotent indexing, citations, routing, the rewrite loop, clean abstention, the grounding retry and the API.
+The tests run without any API key or model download. They cover chunking, idempotent indexing, citations, routing, the rewrite loop, clean abstention, the grounding retry, the API and the MCP server (driven end to end through an in-memory MCP client).
 
 ## Ideas for next steps
 
