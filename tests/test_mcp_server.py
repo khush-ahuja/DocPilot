@@ -4,10 +4,11 @@ import json
 import pytest
 from conftest import ROOT, ScriptedLLM
 from mcp import Client
+from mcp.server.mcpserver.exceptions import ToolError
 
 from docpilot.config import Settings
 from docpilot.graph import DocPilot
-from mcp_server import build_server
+from mcp_server import RateLimiter, build_server
 
 pytestmark = pytest.mark.anyio
 
@@ -67,3 +68,37 @@ async def test_bad_inputs_are_tool_errors(server):
     async with Client(server) as c:
         assert (await c.call_tool("ask_documents", {"question": "   "})).is_error
         assert (await c.call_tool("ingest_path", {"path": "/no/such/file.pdf"})).is_error
+
+
+@pytest.fixture
+def public_server(store):
+    return build_server(DocPilot(ScriptedLLM(), store), Settings(chunk_size=500, chunk_overlap=80),
+                        public=True, asks_per_minute=2)
+
+
+async def test_public_mode_has_no_filesystem_access(public_server):
+    async with Client(public_server) as c:
+        names = {t.name for t in (await c.list_tools()).tools}
+    assert names == {"ask_documents", "search_documents", "list_documents"}
+
+
+async def test_public_mode_caps_question_length_and_rate(public_server):
+    async with Client(public_server) as c:
+        long_q = await c.call_tool("ask_documents", {"question": "x" * 501})
+        assert long_q.is_error
+        for _ in range(2):
+            payload(await c.call_tool("ask_documents", {"question": "What is the battery life of the NX-200?"}))
+        limited = await c.call_tool("ask_documents", {"question": "What is the battery life of the NX-200?"})
+    assert limited.is_error
+    assert "rate limit" in limited.content[0].text
+
+
+def test_rate_limiter_window_slides():
+    now = [0.0]
+    rl = RateLimiter(2, per_seconds=60, clock=lambda: now[0])
+    rl.check()
+    rl.check()
+    with pytest.raises(ToolError):
+        rl.check()
+    now[0] = 61.0
+    rl.check()
