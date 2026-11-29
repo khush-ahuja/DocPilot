@@ -10,7 +10,7 @@ on:
 jobs:
   wake:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Ping the hosted MCP server
         continue-on-error: true
@@ -27,23 +27,25 @@ jobs:
         run: |
           pip install playwright
           python -m playwright install --with-deps chromium
-      - name: Open demo and wake it if sleeping
+      - name: Open the demos and wake them if sleeping
         run: |
           python - <<'EOF'
           from playwright.sync_api import sync_playwright
 
-          URL = "https://docpilot-khush.streamlit.app/"
+          URLS = ["https://docpilot-khush.streamlit.app/", "https://jobfit-khush.streamlit.app/"]
           with sync_playwright() as p:
               browser = p.chromium.launch()
-              page = browser.new_page()
-              page.goto(URL, timeout=90_000)
-              page.wait_for_timeout(5_000)
-              wake = page.get_by_role("button", name="Yes, get this app back up!")
-              if wake.count() > 0:
-                  wake.click()
-                  print("App was asleep; wake-up requested")
-                  page.wait_for_timeout(60_000)
-              else:
-                  print("App is awake")
+              for url in URLS:
+                  page = browser.new_page()
+                  page.goto(url, timeout=90_000)
+                  page.wait_for_timeout(5_000)
+                  wake = page.get_by_role("button", name="Yes, get this app back up!")
+                  if wake.count() > 0:
+                      wake.click()
+                      print(f"{url} was asleep; wake-up requested")
+                      page.wait_for_timeout(60_000)
+                  else:
+                      print(f"{url} is awake")
+                  page.close()
               browser.close()
           EOF
