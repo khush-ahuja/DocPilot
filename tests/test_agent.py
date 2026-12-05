@@ -47,7 +47,8 @@ def test_factual_questions_always_retrieve(store):
     # regression test: the old LLM router answered questions like these from general knowledge
     llm = ScriptedLLM()
     for q in ["What is the approximate turbine entry temperature of a gas turbine?",
-              "Hi, what is the leave policy?", "hello, how many days of leave do I get"]:
+              "Hi, what is the leave policy?", "hello, how many days of leave do I get",
+              "Thanks, and what's the refund window?"]:
         assert DocPilot(llm, store).ask(q)["route"] == "retrieve"
 
 
