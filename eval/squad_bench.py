@@ -15,6 +15,8 @@ Setup
   abstained against the official SQuAD answers.
 
 Writes eval/squad_results.json and eval/squad_samples.jsonl (every answer, for error analysis).
+For repeat runs and a regression gate, write one samples file per run and compare them with
+EvalGate (see eval/to_evalgate.py).
 """
 import argparse
 import json
@@ -134,6 +136,8 @@ def main():
     p.add_argument("--model", default="openai/gpt-oss-20b")
     p.add_argument("--judge", default="openai/gpt-oss-120b")
     p.add_argument("--out", default="eval/squad_results.json")
+    p.add_argument("--samples", help="per-answer log (default: squad_samples.jsonl next to --out); "
+                                     "use one file per run for repeat runs, see eval/to_evalgate.py")
     p.add_argument("--resume", action="store_true", help="skip questions already in squad_samples.jsonl")
     a = p.parse_args()
 
@@ -153,7 +157,7 @@ def main():
     def run_agent(q):
         return pilot.ask(q)["answer"]
 
-    samples_path = Path(a.out).with_name("squad_samples.jsonl")
+    samples_path = Path(a.samples) if a.samples else Path(a.out).with_name("squad_samples.jsonl")
     samples = {"plain_rag": [], "docpilot": []}
     if a.resume and samples_path.exists():
         for line in samples_path.read_text().splitlines():
