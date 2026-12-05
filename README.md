@@ -80,6 +80,14 @@ The fix closed the gap: DocPilot went from 78.3% to 83.3% and now ties plain RAG
 
 Takeaway: with a strong model and clean single-paragraph answers, plain RAG is a hard baseline. DocPilot's grading and grounding steps make it slightly safer on unanswerable questions, but at 3.3x the LLM calls and 1.8x the latency, so it earns its cost only where a wrong answer is expensive. Next: multi-hop questions and noisier documents, where query rewriting should matter more.
 
+**Repeat runs.** Both runs above are single runs, and with 24 unanswerable questions a one-question gap can't be told apart from noise. [`eval/to_evalgate.py`](eval/to_evalgate.py) converts per-run answer logs into the format of [EvalGate](https://github.com/khush-ahuja/EvalGate), which reports confidence intervals, run-to-run flip rates and per-question regressions:
+
+```bash
+for i in 0 1 2 3 4; do python eval/squad_bench.py --samples eval/runs/run$i.jsonl --out eval/runs/run$i.json; done
+python eval/to_evalgate.py eval/runs/run*.jsonl --out eval/runs/evalgate.jsonl
+evalgate compare eval/runs/evalgate.jsonl --baseline plain_rag --candidate docpilot --html eval/runs/report.html
+```
+
 ## Quick start
 
 ```bash
