@@ -88,6 +88,8 @@ python eval/to_evalgate.py eval/runs/run*.jsonl --out eval/runs/evalgate.jsonl
 evalgate compare eval/runs/evalgate.jsonl --baseline plain_rag --candidate docpilot --html eval/runs/report.html
 ```
 
+Or run all of it in Colab: [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/khush-ahuja/DocPilot/blob/main/repeat_runs_colab.ipynb) (`repeat_runs_colab.ipynb`, resumable after API rate limits).
+
 ## Quick start
 
 ```bash
