@@ -1,10 +1,11 @@
 name: Keep demo awake
 
 # Streamlit Community Cloud and Hugging Face Spaces put apps to sleep after a period without traffic.
-# This opens the live demos every 6 hours and wakes them if they are asleep, and pings the Hugging Face Spaces.
+# This opens the live demos every 2 hours (GitHub often delays scheduled runs), wakes any that are asleep,
+# keeps each open long enough to count as a visit, and pings the Hugging Face Spaces.
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 */2 * * *"
   workflow_dispatch:
 
 jobs:
@@ -42,14 +43,15 @@ jobs:
               for url in URLS:
                   page = browser.new_page()
                   page.goto(url, timeout=90_000)
-                  page.wait_for_timeout(5_000)
                   wake = page.get_by_role("button", name="Yes, get this app back up!")
-                  if wake.count() > 0:
+                  try:  # the sleep page can take a while to render; a 5 s check missed it
+                      wake.wait_for(timeout=30_000)
                       wake.click()
                       print(f"{url} was asleep; wake-up requested")
-                      page.wait_for_timeout(60_000)
-                  else:
+                      page.wait_for_timeout(90_000)
+                  except Exception:
                       print(f"{url} is awake")
+                      page.wait_for_timeout(20_000)  # stay long enough to count as a visit
                   page.close()
               browser.close()
           EOF
