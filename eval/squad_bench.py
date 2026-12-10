@@ -75,6 +75,11 @@ def make_llm(model: str, temperature: float = 0):
     from langchain_groq import ChatGroq
 
     extra = {"reasoning_effort": "low"} if "gpt-oss" in model else {}
+    if "gpt-oss" not in model:
+        # Groq's on-demand tier allows 1,000 output tokens per minute for qwen3. With no cap, a
+        # request can be estimated above that and refused on every retry, so cap it at the limit.
+        # Typical answers here use a small fraction of it.
+        extra["max_tokens"] = 1000
     return ChatGroq(model=model, temperature=temperature, max_retries=4, **extra)
 
 
