@@ -18,7 +18,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from docpilot import prompts
-from docpilot.llm import as_bool, parse_json
+from docpilot.llm import as_bool, parse_json, plain_citations
 from docpilot.store import Hit, VectorStore
 
 NOT_FOUND = "I couldn't find information about that in the uploaded documents."
@@ -105,7 +105,7 @@ def build_graph(llm, store: VectorStore, top_k: int = 5, max_rewrites: int = 2):
         prompt = prompts.GENERATE.format(context=_context(rel), question=state["question"])
         if state.get("grounded") is False:
             prompt += prompts.STRICT_SUFFIX.format(unsupported=state.get("unsupported") or "unspecified")
-        return {"answer": ask(prompt).strip(), "trace": log(state, "generated answer")}
+        return {"answer": plain_citations(ask(prompt)).strip(), "trace": log(state, "generated answer")}
 
     def check(state: RAGState):
         if state["answer"] == NOT_FOUND:

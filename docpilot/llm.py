@@ -18,6 +18,11 @@ def get_llm(settings):
     raise ValueError(f"unknown LLM_PROVIDER: {settings.llm_provider}")
 
 
+def plain_citations(text: str) -> str:
+    """gpt-oss models often cite as 【1】 or 【1†L3-L5】; rewrite those as [1], the format promised to callers."""
+    return re.sub(r"\s?【(\d+)(?:†[^】]*)?】", r" [\1]", text)
+
+
 def as_bool(value) -> bool:
     """True only for a real yes. Models sometimes write "false" as a string, and bool("false") is True."""
     return value is True or (isinstance(value, str) and value.strip().lower() in ("true", "yes"))
