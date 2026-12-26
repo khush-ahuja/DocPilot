@@ -126,7 +126,7 @@ curl -H "Content-Type: application/json" \
      -d '{"question": "How many leave days can I carry over?"}' localhost:8000/ask
 ```
 
-The response contains `answer`, `sources` (file, page, score, text), `grounded`, `rewrites` and an agent `trace`.
+The response contains `answer`, `sources` (file, page, score, text), `grounded`, `rewrites` and an agent `trace`. `grounded` is true only when the self-check said so: an unreadable reply from the checker is retried once, then reported as not grounded.
 
 ### Use it from an AI assistant or IDE (MCP)
 
@@ -207,7 +207,7 @@ Dockerfile, docker-compose.yml
 pytest -q
 ```
 
-The tests run without any API key or model download. They cover chunking, idempotent indexing, citations, routing, the rewrite loop, clean abstention, the grounding retry, the API and the MCP server (driven end to end through an in-memory MCP client).
+The tests run without any API key or model download. They cover chunking, idempotent indexing, citations, routing, the rewrite loop, clean abstention, the grounding retry, an unreadable grounding check not counting as a pass, the API and the MCP server (driven end to end through an in-memory MCP client).
 
 ## Ideas for next steps
 
