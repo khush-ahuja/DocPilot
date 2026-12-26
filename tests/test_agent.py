@@ -95,3 +95,15 @@ def test_small_talk_detection():
     assert all(is_small_talk(m) for m in ["hi", "Hello there!", "thanks so much", "what can you do?", "Thank you."])
     questions = ["hi, what's the refund policy?", "Who is the CEO?", "help me find the SLA"]
     assert not any(is_small_talk(m) for m in questions)
+
+
+def test_parse_json_adds_a_closing_bracket_the_model_left_out():
+    # gpt-oss-20b ends lists like this often; the plan is fine and used to be thrown away
+    from docpilot.llm import parse_json
+
+    reply = '{"relevant": ["What is MCP?", "Why use \\"it\\" [now]?"}'
+    assert parse_json(reply, None) == {"relevant": ["What is MCP?", 'Why use "it" [now]?']}
+    assert parse_json('{"a": {"b": [1, 2}}', None) == {"a": {"b": [1, 2]}}
+    assert parse_json('[{"a": 1}, {"a": 2}]', None) == [{"a": 1}, {"a": 2}]
+    assert parse_json("no json here", "default") == "default"
+    assert parse_json('{"a": tru}', "default") == "default"
