@@ -1,10 +1,10 @@
-# 🧭 DocPilot: Agentic RAG with LangGraph + Qdrant
+# DocPilot: Agentic RAG with LangGraph + Qdrant
 
 ![tests](https://github.com/khush-ahuja/DocPilot/actions/workflows/tests.yml/badge.svg) [![Live demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://docpilot-khush.streamlit.app)
 
-**▶ Try it live: [docpilot-khush.streamlit.app](https://docpilot-khush.streamlit.app)** (comes pre-loaded with sample company docs; upload your own PDF too)
+**Try it live: [docpilot-khush.streamlit.app](https://docpilot-khush.streamlit.app)** (comes pre-loaded with sample company docs; upload your own PDF too)
 
-**🔌 Hosted MCP server: `https://khush-ahuja-docpilot-mcp.hf.space/gradio_api/mcp/`**: connect it to Claude Desktop, Cursor or any MCP client and ask the same docs from your assistant ([details](#use-it-from-an-ai-assistant-or-ide-mcp))
+**Hosted MCP server: `https://khush-ahuja-docpilot-mcp.hf.space/gradio_api/mcp/`**: connect it to Claude Desktop, Cursor or any MCP client and ask the same docs from your assistant ([details](#use-it-from-an-ai-assistant-or-ide-mcp))
 
 Ask questions about your own PDFs and notes. Unlike plain "retrieve and answer" RAG, DocPilot is an **agent**: it decides whether it needs to search, throws away irrelevant passages, rewrites the search when it finds nothing useful, answers with **citations**, and **checks its own answer** against the sources before replying.
 
@@ -137,7 +137,9 @@ The response contains `answer`, `sources` (file, page, score, text), `grounded`,
 | `ask_documents(question)` | Full agent run: answer with `[n]` citations, the cited passages, the grounding verdict and the trace |
 | `search_documents(query, k)` | Raw vector search, no LLM call |
 | `list_documents()` | Indexed files and chunk count |
-| `ingest_path(path)` | Index a file or folder (.pdf, .md, .txt); re-ingesting replaces old chunks |
+| `ingest_path(path)` | Index a file or folder (.pdf, .md, .txt) inside the allowed ingest folders; re-ingesting replaces old chunks |
+
+**Guards.** An MCP tool that reads files runs on an agent's say-so, so `ingest_path` only reads inside the folders given by `--ingest-root` (repeatable) or `DOCPILOT_INGEST_ROOTS` (default: the working directory). Paths that resolve outside them, including through symlinks, are refused, and a call is capped at 200 files of up to 25 MB each. The read tools carry `readOnlyHint`, so clients can auto-approve them and still ask before an ingest. Tests cover each refusal.
 
 **Hosted (nothing to install).** A public, read-only instance runs on [Hugging Face Spaces](https://huggingface.co/spaces/khush-ahuja/docpilot-mcp) with the sample docs indexed:
 
@@ -158,7 +160,7 @@ It exposes `ask_documents`, `search_documents` and `list_documents` (no `ingest_
   "mcpServers": {
     "docpilot": {
       "command": "python",
-      "args": ["/path/to/DocPilot/mcp_server.py"],
+      "args": ["/path/to/DocPilot/mcp_server.py", "--ingest-root", "/path/to/your/docs"],
       "env": {"GROQ_API_KEY": "your-key", "QDRANT_PATH": "/path/to/DocPilot/qdrant_data"}
     }
   }

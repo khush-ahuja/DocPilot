@@ -8,7 +8,11 @@ Tools:
     ask_documents(question)    agentic RAG answer with numbered citations and the agent trace
     search_documents(query,k)  raw vector search, no LLM call
     list_documents()           which files are indexed
-    ingest_path(path)          index a file or folder (pdf, md, txt) from the server's filesystem
+    ingest_path(path)          index a file or folder (pdf, md, txt) inside the allowed ingest folders
+
+ingest_path only reads inside the folders given by --ingest-root (repeatable) or DOCPILOT_INGEST_ROOTS
+(separated by the OS path separator); the default is the current working directory. Paths that resolve
+outside them, including through symlinks, are refused, and file count and size per call are capped.
 """
 import argparse
 import os
@@ -18,6 +22,7 @@ from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 
 from docpilot.ingest import SUPPORTED, chunk_file, iter_files
 
@@ -31,6 +36,45 @@ INSTRUCTIONS = (
 
 SAMPLE_DIR = Path(__file__).parent / "sample_docs"
 MAX_QUESTION_CHARS = 500
+MAX_INGEST_FILES = 200
+MAX_INGEST_FILE_BYTES = 25 * 1024 * 1024
+
+READ_ONLY = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False)
+# ingest writes to the index; re-ingesting a file replaces its chunks, so repeating a call changes nothing more
+INGEST = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False)
+
+
+def ingest_roots_from_env() -> list[Path]:
+    raw = os.environ.get("DOCPILOT_INGEST_ROOTS", "")
+    return [Path(p) for p in raw.split(os.pathsep) if p.strip()] or [Path.cwd()]
+
+
+def resolve_ingest_path(path: str, roots: list[Path]) -> list[Path]:
+    """Files to ingest for path, or a ToolError if path leaves the allowed folders or breaks a limit."""
+    if not path or not path.strip() or "\x00" in path:
+        raise ToolError("path is empty or invalid")
+    roots = [r.expanduser().resolve() for r in roots]
+    target = Path(path).expanduser()
+    if not target.is_absolute():
+        target = roots[0] / target
+    target = target.resolve()
+
+    def inside(p: Path) -> bool:
+        return any(p == r or r in p.parents for r in roots)
+
+    if not inside(target):
+        raise ToolError(f"{path} is outside the allowed ingest folders: {', '.join(map(str, roots))}")
+    if not target.exists():
+        raise ToolError(f"{path} does not exist")
+    files = [f for f in iter_files([target]) if inside(f.resolve())]  # skip symlinks that point outside
+    if not files:
+        raise ToolError(f"no supported files ({', '.join(sorted(SUPPORTED))}) found at {path}")
+    if len(files) > MAX_INGEST_FILES:
+        raise ToolError(f"{len(files)} files found; ingest at most {MAX_INGEST_FILES} per call")
+    too_big = [f.name for f in files if f.stat().st_size > MAX_INGEST_FILE_BYTES]
+    if too_big:
+        raise ToolError(f"files larger than {MAX_INGEST_FILE_BYTES // (1024 * 1024)} MB: {', '.join(too_big[:5])}")
+    return files
 
 
 class RateLimiter:
@@ -58,13 +102,16 @@ def index_samples(pilot, settings):
             pilot.store.add(chunk_file(f, settings.chunk_size, settings.chunk_overlap))
 
 
-def build_server(pilot=None, settings=None, public: bool = False, asks_per_minute: int = 10) -> MCPServer:
+def build_server(pilot=None, settings=None, public: bool = False, asks_per_minute: int = 10,
+                 ingest_roots: list[Path] | None = None) -> MCPServer:
     """Builds the MCP server. Pass a pilot (and settings) to inject one, e.g. in tests;
     otherwise the default pilot is created on first use.
 
     public=True is for a hosted demo: ingest_path is not exposed (no filesystem access),
-    the sample docs are indexed, questions are length-capped and LLM calls are rate limited."""
+    the sample docs are indexed, questions are length-capped and LLM calls are rate limited.
+    ingest_roots limits where ingest_path may read (default: DOCPILOT_INGEST_ROOTS or the working directory)."""
     state = {"pilot": pilot, "settings": settings}
+    roots = ingest_roots or ingest_roots_from_env()
     limiter = RateLimiter(asks_per_minute) if public else None
 
     def get():
@@ -80,10 +127,10 @@ def build_server(pilot=None, settings=None, public: bool = False, asks_per_minut
         instructions = INSTRUCTIONS.replace(", and ingest_path to add files", "") + (
             " This hosted demo indexes sample company documents (an employee handbook, an IT security "
             "policy and a product spec); it is read-only.")
-    server = MCPServer("DocPilot", instructions=instructions, version="1.2.0",
+    server = MCPServer("DocPilot", instructions=instructions, version="1.3.0",
                        website_url="https://github.com/khush-ahuja/DocPilot")
 
-    @server.tool()
+    @server.tool(annotations=READ_ONLY)
     def ask_documents(question: str) -> dict:
         """Answer a question from the indexed documents. Retrieves passages, grades them, rewrites the
         search if nothing relevant is found, answers with [n] citations and checks the answer is grounded."""
@@ -105,15 +152,19 @@ def build_server(pilot=None, settings=None, public: bool = False, asks_per_minut
             "trace": r["trace"],
         }
 
-    @server.tool()
+    @server.tool(annotations=READ_ONLY)
     def search_documents(query: str, k: int = 5) -> list[dict]:
         """Vector search over the indexed documents (no LLM call). Returns the top-k passages with scores."""
+        if not query.strip():
+            raise ToolError("query is empty")
+        if public and len(query) > MAX_QUESTION_CHARS:
+            raise ToolError(f"query is longer than {MAX_QUESTION_CHARS} characters")
         pilot, _ = get()
         k = max(1, min(k, 20))
         return [{"source": h.source, "page": h.page, "score": round(h.score, 4), "text": h.text}
                 for h in pilot.store.search(query, k)]
 
-    @server.tool()
+    @server.tool(annotations=READ_ONLY)
     def list_documents() -> dict:
         """List the indexed files and the total number of chunks."""
         pilot, _ = get()
@@ -123,17 +174,12 @@ def build_server(pilot=None, settings=None, public: bool = False, asks_per_minut
         _add_public_routes(server)
         return server
 
-    @server.tool()
+    @server.tool(annotations=INGEST)
     def ingest_path(path: str) -> dict:
-        """Index a file or a folder of files (.pdf, .md, .txt) from the server's filesystem.
-        Re-ingesting a file replaces its old chunks."""
+        """Index a file or a folder of files (.pdf, .md, .txt) inside the server's allowed ingest folders.
+        Relative paths are taken from the first allowed folder. Re-ingesting a file replaces its old chunks."""
+        files = resolve_ingest_path(path, roots)
         pilot, cfg = get()
-        p = Path(path).expanduser()
-        if not p.exists():
-            raise ToolError(f"{path} does not exist")
-        files = iter_files([p])
-        if not files:
-            raise ToolError(f"no supported files ({', '.join(sorted(SUPPORTED))}) found at {path}")
         added = {}
         for f in files:
             pilot.store.delete_source(f.name)
@@ -193,8 +239,10 @@ def main():
     ap.add_argument("--public", action="store_true",
                     help="hosted demo mode: read-only, sample docs, length cap and rate limit")
     ap.add_argument("--asks-per-minute", type=int, default=int(os.environ.get("ASKS_PER_MINUTE", 10)))
+    ap.add_argument("--ingest-root", action="append", type=Path, default=None,
+                    help="folder ingest_path may read (repeatable); default DOCPILOT_INGEST_ROOTS or the working dir")
     a = ap.parse_args()
-    server = build_server(public=a.public, asks_per_minute=a.asks_per_minute)
+    server = build_server(public=a.public, asks_per_minute=a.asks_per_minute, ingest_roots=a.ingest_root)
     if a.http:
         host = a.host or ("0.0.0.0" if a.public else "127.0.0.1")
         # stateless: every request stands alone, which suits a hosted server behind a proxy that may restart
