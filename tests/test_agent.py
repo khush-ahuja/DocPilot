@@ -1,3 +1,6 @@
+from types import SimpleNamespace
+
+import pytest
 from conftest import ScriptedLLM
 
 from docpilot.graph import NOT_FOUND, DocPilot
@@ -41,6 +44,40 @@ def test_ungrounded_answer_is_regenerated_once(store):
     assert out["grounded"]
     assert sum(c.startswith("Answer the question") for c in llm.calls) == 2
     assert "not grounded, retrying" in out["trace"]
+
+
+class OddChecker(ScriptedLLM):
+    """The grounding check gives `reply` for its first `times` calls."""
+
+    def __init__(self, reply, times):
+        super().__init__()
+        self.reply, self.times = reply, times
+
+    def invoke(self, prompt):
+        out = super().invoke(prompt)
+        if prompt.startswith("Check whether") and self.times:
+            self.times -= 1
+            return SimpleNamespace(content=self.reply)
+        return out
+
+
+@pytest.mark.parametrize("reply", ["Looks good to me!", "{}", '{"grounded": tru'])
+def test_unreadable_grounding_check_is_not_a_pass(store, reply):
+    llm = OddChecker(reply, times=99)
+    out = DocPilot(llm, store).ask("What payload can the NX-200 robot carry?")
+    assert out["grounded"] is False and "[1]" in out["answer"]
+    assert out["trace"][-1] == "grounding not checked: unreadable reply"
+    assert sum(c.startswith("Answer the question") for c in llm.calls) == 1  # no pointless regeneration
+
+
+def test_unreadable_grounding_check_is_retried_once(store):
+    out = DocPilot(OddChecker("Looks good to me!", times=1), store).ask("What payload can the NX-200 robot carry?")
+    assert out["grounded"] is True
+
+
+def test_the_string_false_is_not_grounded(store):
+    llm = OddChecker('{"grounded": "false"}', times=99)
+    assert DocPilot(llm, store).ask("What payload can the NX-200 robot carry?")["grounded"] is False
 
 
 def test_factual_questions_always_retrieve(store):
