@@ -31,6 +31,8 @@ class VectorStore:
     def from_settings(cls, settings, embedder: Embedder):
         if settings.qdrant_url:
             client = QdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key)
+        elif settings.qdrant_path == ":memory:":
+            client = QdrantClient(location=":memory:")
         else:
             client = QdrantClient(path=settings.qdrant_path)
         return cls(client, embedder, settings.collection)
