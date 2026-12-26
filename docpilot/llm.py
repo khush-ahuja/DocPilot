@@ -18,6 +18,11 @@ def get_llm(settings):
     raise ValueError(f"unknown LLM_PROVIDER: {settings.llm_provider}")
 
 
+def as_bool(value) -> bool:
+    """True only for a real yes. Models sometimes write "false" as a string, and bool("false") is True."""
+    return value is True or (isinstance(value, str) and value.strip().lower() in ("true", "yes"))
+
+
 def parse_json(text: str, default):
     """Extracts the first JSON object/array from a model reply; returns `default` on failure."""
     text = re.sub(r"```(?:json)?", "", text)

@@ -18,7 +18,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from docpilot import prompts
-from docpilot.llm import parse_json
+from docpilot.llm import as_bool, parse_json
 from docpilot.store import Hit, VectorStore
 
 NOT_FOUND = "I couldn't find information about that in the uploaded documents."
@@ -37,6 +37,8 @@ class RAGState(TypedDict, total=False):
     retries: int
     trace: list[str]
 
+
+MAX_CHECK_RETRIES = 1  # regenerations after a failed grounding check
 
 # Routing is deterministic on purpose. An earlier LLM router sent ~10% of factual questions in the SQuAD 2.0
 # benchmark down the "direct" path, where the model answered from general knowledge instead of the documents
@@ -108,15 +110,21 @@ def build_graph(llm, store: VectorStore, top_k: int = 5, max_rewrites: int = 2):
     def check(state: RAGState):
         if state["answer"] == NOT_FOUND:
             return {"grounded": True}
-        out = parse_json(ask(prompts.GROUNDED.format(context=_context(state["relevant"]),
-                                                     answer=state["answer"])), {"grounded": True})
-        g = bool(out.get("grounded", True))
+        prompt = prompts.GROUNDED.format(context=_context(state["relevant"]), answer=state["answer"])
+        out = parse_json(ask(prompt), None)
+        if not isinstance(out, dict) or "grounded" not in out:  # one retry for an unreadable reply
+            out = parse_json(ask(prompt), None)
+        if not isinstance(out, dict) or "grounded" not in out:
+            # an unread verdict is not a pass: return the answer, but never as grounded
+            return {"grounded": False, "unsupported": "", "retries": MAX_CHECK_RETRIES + 1,
+                    "trace": log(state, "grounding not checked: unreadable reply")}
+        g = as_bool(out["grounded"])
         return {"grounded": g, "unsupported": out.get("unsupported", ""),
                 "retries": state["retries"] + (0 if g else 1),
                 "trace": log(state, "grounded" if g else "not grounded, retrying")}
 
     def after_check(state: RAGState):
-        return END if state["grounded"] or state["retries"] > 1 else "generate"
+        return END if state["grounded"] or state["retries"] > MAX_CHECK_RETRIES else "generate"
 
     g = StateGraph(RAGState)
     for name, fn in [("route", route), ("direct", direct), ("retrieve", retrieve), ("grade", grade),
