@@ -107,3 +107,10 @@ def test_parse_json_adds_a_closing_bracket_the_model_left_out():
     assert parse_json('[{"a": 1}, {"a": 2}]', None) == [{"a": 1}, {"a": 2}]
     assert parse_json("no json here", "default") == "default"
     assert parse_json('{"a": tru}', "default") == "default"
+
+
+def test_citations_in_gpt_oss_brackets_are_rewritten():
+    from docpilot.llm import plain_citations
+
+    assert plain_citations("It carries **600 kg**\u202f【1】.") == "It carries **600 kg** [1]."
+    assert plain_citations("Two sources【2†L3-L5】【3】 and [4].") == "Two sources [2] [3] and [4]."
