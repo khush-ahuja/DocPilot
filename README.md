@@ -116,6 +116,8 @@ uvicorn api:app --reload               # or the REST API at localhost:8000/docs
 python eval/run_eval.py                # benchmark plain RAG vs the agent
 ```
 
+The chat UI keeps each visitor's uploads private to their session, as the public demo does. `SHARED_DOCS=1`, set in `.env.example` and `docker-compose.yml`, makes it use the shared index that `ingest.py` and the API write to.
+
 Want it fully local? Set `LLM_PROVIDER=ollama` and `LLM_MODEL=llama3.1` and run Ollama, so no data leaves your machine.
 
 ### API
