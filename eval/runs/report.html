@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EvalGate: docpilot vs plain_rag</title><style>
+body{font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;max-width:880px;margin:40px auto;padding:0 20px;
+color:#1d1d1f;background:#fbfbfa}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:32px 0 8px}
+.meta{color:#6b6b6b;margin-bottom:24px}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:600;font-size:13px;margin-left:8px}
+.pass{background:#e3f4e8;color:#17663a}.fail{background:#fbe5e3;color:#a1261b}
+table{border-collapse:collapse;width:100%;margin:8px 0}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid #e6e6e3;font-variant-numeric:tabular-nums}
+th{font-weight:600;color:#555;font-size:13px}
+.bar{position:relative;height:22px;background:#f0f0ed;border-radius:4px;margin:6px 0 2px}
+.ci{position:absolute;top:0;bottom:0;border-radius:4px;opacity:.35}
+.pt{position:absolute;top:-3px;width:3px;height:28px;border-radius:2px}
+.b{background:#7a7a7a}.c{background:#2f5bd3}
+.note{color:#6b6b6b;font-size:13px}
+ul{padding-left:20px}
+</style></head><body>
+<h1>docpilot vs plain_rag<span class="badge fail">FAIL</span></h1>
+<div class="meta">60 questions · baseline 5 run(s) ·
+candidate 5 run(s)</div>
+<table><tr><th>System</th><th>Accuracy</th><th>95% CI</th><th>Flip rate</th></tr><tr><td><b>plain_rag</b> <span class='note'>baseline</span><div class="bar"><div class="ci b" style="left:73.0%;width:19.3%"></div><div class="pt b" style="left:calc(83.0% - 1px)"></div></div></td><td>83.0%</td><td>73.0% - 92.3%</td><td>1.7%</td></tr><tr><td><b>docpilot</b> <span class='note'>candidate</span><div class="bar"><div class="ci c" style="left:74.0%;width:19.3%"></div><div class="pt c" style="left:calc(84.0% - 1px)"></div></div></td><td>84.0%</td><td>74.0% - 93.3%</td><td>1.7%</td></tr></table>
+<p class="note">Bars show accuracy (line) and its 95% bootstrap interval (shaded), resampling questions.
+Flip rate is the share of questions whose verdict changes between runs.</p>
+<h2>Difference</h2>
+<p><b>+1.0%</b> (95% CI -7.3% to +9.0%). Candidate better on 4,
+worse on 3, tied on 53 questions; sign test p = 1.000.</p>
+<p class="note">Resolution: with 60 questions and this little disagreement between the systems, no gap is reliably detectable, so a tie here says little: add questions to settle it. (Paired test, 80% power.)</p>
+<h2>Why it failed</h2><ul><li>3 question(s) fail 2+ more run(s), beyond run-to-run noise: 572f65e9b2c2fd14005680cc, 5a2eccc9a83784001a7d249f, 5730b8ca8ab72b1400f9c706</li></ul><h2>By category</h2><table><tr><th>Category</th><th>Questions</th><th>Baseline</th><th>Candidate</th></tr><tr><td>answerable</td><td>36</td><td>93.9%</td><td>91.7%</td></tr><tr><td>unanswerable</td><td>24</td><td>66.7%</td><td>72.5%</td></tr></table><h2>Regressions</h2><table><tr><th>Question</th><th>Category</th><th>Baseline</th><th>Candidate</th></tr><tr><td>572f65e9b2c2fd14005680cc</td><td>answerable</td><td>5/5</td><td>0/5</td></tr><tr><td>5a2eccc9a83784001a7d249f</td><td>unanswerable</td><td>5/5</td><td>0/5</td></tr><tr><td>5730b8ca8ab72b1400f9c706</td><td>answerable</td><td>4/5</td><td>0/5</td></tr></table>
+<h2>Improvements</h2><table><tr><th>Question</th><th>Category</th><th>Baseline</th><th>Candidate</th></tr><tr><td>572f5875947a6a140053c89e</td><td>answerable</td><td>0/5</td><td>5/5</td></tr><tr><td>5ad3c75a604f3c001a3ff047</td><td>unanswerable</td><td>0/5</td><td>5/5</td></tr><tr><td>5ad40b9a604f3c001a40001b</td><td>unanswerable</td><td>0/5</td><td>5/5</td></tr><tr><td>5ad4ca235b96ef001a10a0b6</td><td>unanswerable</td><td>0/5</td><td>2/5</td></tr></table>
+</body></html>
