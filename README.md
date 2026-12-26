@@ -90,6 +90,18 @@ evalgate compare eval/runs/evalgate.jsonl --baseline plain_rag --candidate docpi
 
 Or run all of it in Colab: [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/khush-ahuja/DocPilot/blob/main/repeat_runs_colab.ipynb) (`repeat_runs_colab.ipynb`, resumable after API rate limits).
 
+**Repeat-run results (5 runs × 60 questions, 600 answers per system).** Overall the two systems tie, but they get different questions right:
+
+| | Plain RAG | DocPilot |
+|---|---|---|
+| Accuracy (95% CI) | 83.0% (73.0–92.3%) | 84.0% (74.0–93.3%) |
+| Answerable (36) | 93.9% | 91.7% |
+| Unanswerable (24), correctly declined | 66.7% | 72.5% |
+| Flip rate between runs | 1.7% | 1.7% |
+| LLM calls / tokens per question | 1.0 / 999 | 3.3 / 1,767 |
+
+Difference +1.0 point (95% CI −7.3 to +9.0), sign test p = 1.0: DocPilot better on 4 questions, worse on 3, tied on 53. EvalGate still fails the comparison, because 3 questions that plain RAG answers correctly in 4–5 of 5 runs DocPilot misses in all 5, which is beyond run-to-run noise. Three of its 4 wins are unanswerable questions where plain RAG answers anyway and DocPilot declines. Full logs and the report: [`eval/runs/`](eval/runs/) ([report.md](eval/runs/report.md)).
+
 ## Quick start
 
 ```bash
